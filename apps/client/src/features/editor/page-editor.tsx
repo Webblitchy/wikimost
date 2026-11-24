@@ -135,6 +135,34 @@ export default function PageEditor({
   } | null>(null);
   const [providersReady, setProvidersReady] = useState(false);
 
+
+  // Fix Firefox scroll UP on drag and drop
+  // (bug Mozilla 505521)
+  useEffect(() => {
+    if (!navigator.userAgent.includes("Firefox")) return;
+
+    let last = { x: 0, y: 0 };
+
+    const onDragOver = (e: DragEvent) => {
+      last = { x: e.clientX, y: e.clientY };
+    };
+    const fixZeroDrag = (e: DragEvent) => {
+      if (e.clientX === 0 && e.clientY === 0) {
+        // clientX/clientY are readonly : we mask them on the instance
+        Object.defineProperty(e, "clientX", { value: last.x });
+        Object.defineProperty(e, "clientY", { value: last.y });
+      }
+    };
+
+    document.addEventListener("dragover", onDragOver, true);
+    document.addEventListener("drag", fixZeroDrag, true);
+    return () => {
+      document.removeEventListener("dragover", onDragOver, true);
+      document.removeEventListener("drag", fixZeroDrag, true);
+    };
+
+  }, []);
+
   useEffect(() => {
     if (!providersRef.current) {
       const documentName = `page.${pageId}`;
