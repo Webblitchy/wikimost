@@ -1,28 +1,10 @@
 import { Node, mergeAttributes } from "@tiptap/core";
-import { ResizableNodeView } from "./resizable-nodeview";
-import type { ResizableNodeViewDirection } from "./resizable-nodeview";
 import { ReactNodeViewRenderer } from "@tiptap/react";
-import { normalizeFileUrl } from "./media-utils";
 
-export type ExcalidrawResizeOptions = {
-  enabled: boolean;
-  directions?: ResizableNodeViewDirection[];
-  minWidth?: number;
-  minHeight?: number;
-  alwaysPreserveAspectRatio?: boolean;
-  createCustomHandle?: (direction: ResizableNodeViewDirection) => HTMLElement;
-  className?: {
-    container?: string;
-    wrapper?: string;
-    handle?: string;
-    resizing?: string;
-  };
-};
 
 export interface ExcalidrawOptions {
   HTMLAttributes: Record<string, any>;
   view: any;
-  resize: ExcalidrawResizeOptions | false;
 }
 
 export interface ExcalidrawAttributes {
@@ -40,7 +22,7 @@ declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     excalidraw: {
       setExcalidraw: (attributes?: ExcalidrawAttributes) => ReturnType;
-      setExcalidrawAlign: (align: "left" | "center" | "right") => ReturnType;
+      setExcalidrawAlign: (align: "left" | "center" | "right" | "floatLeft" | "floatRight") => ReturnType;
       setExcalidrawSize: (width: number, height: number) => ReturnType;
     };
   }
@@ -59,7 +41,6 @@ export const Excalidraw = Node.create<ExcalidrawOptions>({
     return {
       HTMLAttributes: {},
       view: null,
-      resize: false,
     };
   },
 
@@ -186,159 +167,8 @@ export const Excalidraw = Node.create<ExcalidrawOptions>({
   },
 
   addNodeView() {
-    const resize = this.options.resize;
-
-    if (!resize || !resize.enabled) {
-      this.editor.isInitialized = true;
-      return ReactNodeViewRenderer(this.options.view);
-    }
-
-    const {
-      directions,
-      minWidth,
-      minHeight,
-      alwaysPreserveAspectRatio,
-      createCustomHandle,
-      className,
-    } = resize;
-
-    return (props) => {
-      const { node, getPos, HTMLAttributes, editor } = props;
-
-      if (!node.attrs.src) {
-        editor.isInitialized = true;
-        const reactView = ReactNodeViewRenderer(this.options.view);
-        const view = reactView(props);
-
-        const originalUpdate = view.update?.bind(view);
-        view.update = (updatedNode, decorations, innerDecorations) => {
-          if (updatedNode.attrs.src && !node.attrs.src) {
-            return false;
-          }
-          if (originalUpdate) {
-            return originalUpdate(updatedNode, decorations, innerDecorations);
-          }
-          return true;
-        };
-
-        return view;
-      }
-
-      const el = document.createElement("img");
-      el.src = normalizeFileUrl(node.attrs.src);
-      el.alt = node.attrs.title || "";
-      el.style.display = "block";
-      el.style.maxWidth = "100%";
-      el.style.borderRadius = "8px";
-
-      let currentNode = node;
-
-      const nodeView = new ResizableNodeView({
-        element: el,
-        editor,
-        node,
-        getPos,
-        onResize: (w, h) => {
-          el.style.width = `${w}px`;
-          el.style.height = `${h}px`;
-        },
-        onCommit: () => {
-          const pos = getPos();
-          if (pos === undefined) return;
-
-          this.editor
-            .chain()
-            .setNodeSelection(pos)
-            .updateAttributes(this.name, {
-              width: Math.round(el.offsetWidth),
-              height: Math.round(el.offsetHeight),
-            })
-            .run();
-        },
-        onUpdate: (updatedNode, _decorations, _innerDecorations) => {
-          if (updatedNode.type !== currentNode.type) {
-            return false;
-          }
-
-          if (updatedNode.attrs.src !== currentNode.attrs.src) {
-            el.src = normalizeFileUrl(updatedNode.attrs.src);
-          }
-
-          const w = updatedNode.attrs.width;
-          const h = updatedNode.attrs.height;
-          if (w != null) {
-            el.style.width = `${w}px`;
-          }
-          if (h != null) {
-            el.style.height = `${h}px`;
-          }
-
-          const align = updatedNode.attrs.align || "center";
-          const container = nodeView.dom as HTMLElement;
-          applyAlignment(container, align);
-
-          currentNode = updatedNode;
-          return true;
-        },
-        options: {
-          directions,
-          min: {
-            width: minWidth,
-            height: minHeight,
-          },
-          preserveAspectRatio: alwaysPreserveAspectRatio === true,
-          createCustomHandle,
-          className,
-        },
-      });
-
-      const dom = nodeView.dom as HTMLElement;
-
-      applyAlignment(dom, node.attrs.align || "center");
-
-      // Handle percentage width backward compat
-      const widthAttr = node.attrs.width;
-      if (typeof widthAttr === "string" && widthAttr.endsWith("%")) {
-        requestAnimationFrame(() => {
-          const parentEl = dom.parentElement;
-          if (parentEl) {
-            const containerWidth = parentEl.clientWidth;
-            const pctValue = parseInt(widthAttr, 10);
-            if (!isNaN(pctValue) && containerWidth > 0) {
-              const pxWidth = Math.round(
-                containerWidth * (pctValue / 100),
-              );
-              el.style.width = `${pxWidth}px`;
-              if (node.attrs.aspectRatio) {
-                el.style.height = `${Math.round(pxWidth / node.attrs.aspectRatio)}px`;
-              }
-            }
-          }
-          dom.style.visibility = "";
-          dom.style.pointerEvents = "";
-        });
-      }
-
-      // Show skeleton background while image loads from server
-      dom.style.pointerEvents = "none";
-      el.classList.add("media-pulse");
-
-      el.onload = () => {
-        dom.style.pointerEvents = "";
-        el.classList.remove("media-pulse");
-      };
-
-      return nodeView;
-    };
+    this.editor.isInitialized = true;
+    return ReactNodeViewRenderer(this.options.view);
   },
 });
 
-function applyAlignment(container: HTMLElement, align: string) {
-  if (align === "left") {
-    container.style.justifyContent = "flex-start";
-  } else if (align === "right") {
-    container.style.justifyContent = "flex-end";
-  } else {
-    container.style.justifyContent = "center";
-  }
-}

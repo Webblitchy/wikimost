@@ -5,12 +5,13 @@ import {
   LoadingOverlay,
   Modal,
   Text,
+  Image,
   useComputedColorScheme,
 } from "@mantine/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { uploadFile } from "@/features/page/services/page-service.ts";
 import { useDisclosure } from "@mantine/hooks";
-import { getDrawioUrl } from "@/lib/config.ts";
+import { getDrawioUrl, getFileUrl } from "@/lib/config.ts";
 import {
   DrawIoEmbed,
   DrawIoEmbedRef,
@@ -24,11 +25,37 @@ import clsx from "clsx";
 import { IconEdit } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { modals } from "@mantine/modals";
+import { ResizableMedia } from "../common/resizable-media";
+
 
 export default function DrawioView(props: NodeViewProps) {
   const { t } = useTranslation();
   const { node, updateAttributes, editor, selected } = props;
-  const { attachmentId } = node.attrs;
+
+  const { attachmentId, src, title, width, align } = node.attrs;
+
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [liveWidth, setLiveWidth] = useState<number | null>(null);
+
+  const isFloat = align === "floatLeft" || align === "floatRight";
+  const effectiveWidth = liveWidth ?? width;
+  const cssWidth =
+    typeof effectiveWidth === "number" ? `${effectiveWidth}px` : effectiveWidth;
+
+  useEffect(() => {
+    const wrapper = wrapperRef.current?.closest(".react-renderer");
+    if (!(wrapper instanceof HTMLElement)) return;
+
+    wrapper.removeAttribute("style");
+    if (isFloat) {
+      Object.assign(wrapper.style, {
+        float: align === "floatLeft" ? "left" : "right",
+        width: cssWidth ?? "",
+        padding: align === "floatLeft" ? "0 10px 0 0" : "0 0 0 10px",
+      });
+    }
+  }, [align, isFloat, cssWidth]);
+
   const drawioRef = useRef<DrawIoEmbedRef>(null);
   const [initialXML, setInitialXML] = useState<string>("");
   const [opened, { open, close }] = useDisclosure(false);
@@ -38,9 +65,24 @@ export default function DrawioView(props: NodeViewProps) {
   const [isSaving, setIsSaving] = useState(false);
 
   const handleOpen = async () => {
-    if (!editor.isEditable) {
-      return;
+    if (!editor.isEditable) return;
+
+    if (src) {
+      const response = await fetch(getFileUrl(src), {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (!response.ok) return;
+      const blob = await response.blob();
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      });
+      setInitialXML(dataUrl);
     }
+
     isDirtyRef.current = false;
     open();
   };
@@ -136,7 +178,7 @@ export default function DrawioView(props: NodeViewProps) {
   }, [opened, handleClose]);
 
   return (
-    <NodeViewWrapper data-drag-handle>
+    <NodeViewWrapper data-drag-handle ref={wrapperRef}>
       <Modal.Root opened={opened} onClose={handleClose} fullScreen closeOnEscape={false}>
         <Modal.Overlay />
         <Modal.Content style={{ overflow: "hidden" }}>
@@ -179,28 +221,51 @@ export default function DrawioView(props: NodeViewProps) {
         </Modal.Content>
       </Modal.Root>
 
-      <Card
-        radius="md"
-        onClick={(e) => e.detail === 2 && handleOpen()}
-        p="xs"
-        style={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-        withBorder
-        className={clsx(selected ? "ProseMirror-selectednode" : "")}
-      >
-        <div style={{ display: "flex", alignItems: "center" }}>
-          <ActionIcon variant="transparent" color="gray">
-            <IconEdit size={18} />
-          </ActionIcon>
+      {src ? (
+        <ResizableMedia
+          className={clsx(selected && "ProseMirror-selectednode")}
+          style={{
+            marginLeft: align === "left" ? 0 : "auto",
+            marginRight: align === "right" ? 0 : "auto",
+          }}
+          width={isFloat ? "100%" : width}
+          editable={editor.isEditable}
+          onLiveWidthChange={setLiveWidth}
+          onCommit={(w) => updateAttributes({ width: w, height: null })}
+        >
+          <Image
+            radius="md"
+            fit="contain"
+            w="100%"
+            src={getFileUrl(src)}
+            alt={title}
+            onDoubleClick={handleOpen}
+          />
+        </ResizableMedia>
+      ) : (
+        <Card
+          radius="md"
+          onClick={(e) => e.detail === 2 && handleOpen()}
+          p="xs"
+          style={{
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+          }}
+          withBorder
+          className={clsx(selected ? "ProseMirror-selectednode" : "")}
+        >
+          <div style={{ display: "flex", alignItems: "center" }}>
+            <ActionIcon variant="transparent" color="gray">
+              <IconEdit size={18} />
+            </ActionIcon>
 
-          <Text component="span" size="lg" c="dimmed">
-            {t("Double-click to edit Draw.io diagram")}
-          </Text>
-        </div>
-      </Card>
+            <Text component="span" size="lg" c="dimmed">
+              {t("Double-click to edit Draw.io diagram")}
+            </Text>
+          </div>
+        </Card>
+      )}
     </NodeViewWrapper>
   );
 }

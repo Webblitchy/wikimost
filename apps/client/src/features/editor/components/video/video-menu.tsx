@@ -1,7 +1,7 @@
 import { BubbleMenu as BaseBubbleMenu } from "@tiptap/react/menus";
-import { findParentNode, posToDOMRect, useEditorState } from "@tiptap/react";
+import { posToDOMRect, useEditorState } from "@tiptap/react";
+import { NodeSelection } from "@tiptap/pm/state";
 import { useCallback } from "react";
-import { Node as PMNode } from "@tiptap/pm/model";
 import {
   EditorMenuProps,
   ShouldShowProps,
@@ -14,6 +14,8 @@ import {
   IconLayoutAlignRight,
   IconDownload,
   IconTrash,
+  IconBoxAlignLeftFilled,
+  IconBoxAlignRightFilled,
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { getFileUrl } from "@/lib/config.ts";
@@ -36,6 +38,8 @@ export function VideoMenu({ editor }: EditorMenuProps) {
         isAlignLeft: ctx.editor.isActive("video", { align: "left" }),
         isAlignCenter: ctx.editor.isActive("video", { align: "center" }),
         isAlignRight: ctx.editor.isActive("video", { align: "right" }),
+        isFloatLeft: ctx.editor.isActive("video", { align: "floatLeft" }),
+        isFloatRight: ctx.editor.isActive("video", { align: "floatRight" }),
         src: videoAttrs?.src || null,
       };
     },
@@ -55,16 +59,22 @@ export function VideoMenu({ editor }: EditorMenuProps) {
   const getReferencedVirtualElement = useCallback(() => {
     if (!editor) return;
     const { selection } = editor.state;
-    const predicate = (node: PMNode) => node.type.name === "video";
-    const parent = findParentNode(predicate)(selection);
 
-    if (parent) {
-      const dom = editor.view.nodeDOM(parent?.pos) as HTMLElement;
-      const domRect = dom.getBoundingClientRect();
-      return {
-        getBoundingClientRect: () => domRect,
-        getClientRects: () => [domRect],
-      };
+    if (
+      selection instanceof NodeSelection &&
+      selection.node.type.name === "video"
+    ) {
+      const dom = editor.view.nodeDOM(selection.from) as HTMLElement | null;
+
+      if (dom) {
+        // take the video not the container
+        const target = dom.querySelector("video") ?? dom;
+
+        return {
+          getBoundingClientRect: () => target.getBoundingClientRect(),
+          getClientRects: () => [target.getBoundingClientRect()],
+        };
+      }
     }
 
     const domRect = posToDOMRect(editor.view, selection.from, selection.to);
@@ -98,6 +108,22 @@ export function VideoMenu({ editor }: EditorMenuProps) {
       .run();
   }, [editor]);
 
+    const alignFloatLeft = useCallback(() => {
+    editor
+      .chain()
+      .focus(undefined, { scrollIntoView: false })
+      .setVideoAlign("floatLeft")
+      .run();
+  }, [editor]);
+
+  const alignFloatRight = useCallback(() => {
+    editor
+      .chain()
+      .focus(undefined, { scrollIntoView: false })
+      .setVideoAlign("floatRight")
+      .run();
+  }, [editor]);
+
   const handleDownload = useCallback(() => {
     if (!editorState?.src) return;
     const url = getFileUrl(editorState.src);
@@ -125,6 +151,19 @@ export function VideoMenu({ editor }: EditorMenuProps) {
       shouldShow={shouldShow}
     >
       <div className={classes.toolbar}>
+
+        <Tooltip position="top" label={t("Float left")} withinPortal={false}>
+          <ActionIcon
+            onClick={alignFloatLeft}
+            size="lg"
+            aria-label={t("Float left")}
+            variant="subtle"
+            className={clsx({ [classes.active]: editorState?.isFloatLeft })}
+          >
+            <IconBoxAlignLeftFilled size={18} />
+          </ActionIcon>
+        </Tooltip>
+
         <Tooltip position="top" label={t("Align left")} withinPortal={false}>
           <ActionIcon
             onClick={alignLeft}
@@ -158,6 +197,18 @@ export function VideoMenu({ editor }: EditorMenuProps) {
             className={clsx({ [classes.active]: editorState?.isAlignRight })}
           >
             <IconLayoutAlignRight size={18} />
+          </ActionIcon>
+        </Tooltip>
+
+        <Tooltip position="top" label={t("Float right")} withinPortal={false}>
+          <ActionIcon
+            onClick={alignFloatRight}
+            size="lg"
+            aria-label={t("Float right")}
+            variant="subtle"
+            className={clsx({ [classes.active]: editorState?.isFloatRight })}
+          >
+            <IconBoxAlignRightFilled size={18} />
           </ActionIcon>
         </Tooltip>
 

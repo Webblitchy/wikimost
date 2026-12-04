@@ -4,6 +4,9 @@
 .env
 !.env.example
 
+# Todo
+todo.txt
+
 # Data
 data
 

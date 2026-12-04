@@ -1,7 +1,7 @@
 import { BubbleMenu as BaseBubbleMenu } from "@tiptap/react/menus";
-import { findParentNode, posToDOMRect, useEditorState } from "@tiptap/react";
+import { posToDOMRect, useEditorState } from "@tiptap/react";
+import { NodeSelection } from "@tiptap/pm/state";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Node as PMNode } from "@tiptap/pm/model";
 import {
   EditorMenuProps,
   ShouldShowProps,
@@ -23,6 +23,8 @@ import {
   IconDownload,
   IconEdit,
   IconTrash,
+  IconBoxAlignLeftFilled,
+  IconBoxAlignRightFilled,
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { getDrawioUrl, getFileUrl } from "@/lib/config.ts";
@@ -63,6 +65,8 @@ export function DrawioMenu({ editor }: EditorMenuProps) {
         isAlignLeft: ctx.editor.isActive("drawio", { align: "left" }),
         isAlignCenter: ctx.editor.isActive("drawio", { align: "center" }),
         isAlignRight: ctx.editor.isActive("drawio", { align: "right" }),
+        isFloatLeft: ctx.editor.isActive("drawio", { align: "floatLeft" }),
+        isFloatRight: ctx.editor.isActive("drawio", { align: "floatRight" }),
         src: drawioAttr?.src || null,
         attachmentId: drawioAttr?.attachmentId || null,
       };
@@ -83,16 +87,22 @@ export function DrawioMenu({ editor }: EditorMenuProps) {
   const getReferencedVirtualElement = useCallback(() => {
     if (!editor) return;
     const { selection } = editor.state;
-    const predicate = (node: PMNode) => node.type.name === "drawio";
-    const parent = findParentNode(predicate)(selection);
 
-    if (parent) {
-      const dom = editor.view.nodeDOM(parent?.pos) as HTMLElement;
-      const domRect = dom.getBoundingClientRect();
-      return {
-        getBoundingClientRect: () => domRect,
-        getClientRects: () => [domRect],
-      };
+    if (
+      selection instanceof NodeSelection &&
+      selection.node.type.name === "drawio"
+    ) {
+      const dom = editor.view.nodeDOM(selection.from) as HTMLElement | null;
+
+      if (dom) {
+        // take the image not the container
+        const target = dom.querySelector("img") ?? dom;
+
+        return {
+          getBoundingClientRect: () => target.getBoundingClientRect(),
+          getClientRects: () => [target.getBoundingClientRect()],
+        };
+      }
     }
 
     const domRect = posToDOMRect(editor.view, selection.from, selection.to);
@@ -123,6 +133,22 @@ export function DrawioMenu({ editor }: EditorMenuProps) {
       .chain()
       .focus(undefined, { scrollIntoView: false })
       .setDrawioAlign("right")
+      .run();
+  }, [editor]);
+
+  const alignFloatLeft = useCallback(() => {
+    editor
+      .chain()
+      .focus(undefined, { scrollIntoView: false })
+      .setDrawioAlign("floatLeft")
+      .run();
+  }, [editor]);
+
+  const alignFloatRight = useCallback(() => {
+    editor
+      .chain()
+      .focus(undefined, { scrollIntoView: false })
+      .setDrawioAlign("floatRight")
       .run();
   }, [editor]);
 
@@ -266,6 +292,19 @@ export function DrawioMenu({ editor }: EditorMenuProps) {
         shouldShow={shouldShow}
       >
         <div className={classes.toolbar}>
+
+          <Tooltip position="top" label={t("Float left")} withinPortal={false}>
+            <ActionIcon
+              onClick={alignFloatLeft}
+              size="lg"
+              aria-label={t("Float left")}
+              variant="subtle"
+              className={clsx({ [classes.active]: editorState?.isFloatLeft })}
+            >
+              <IconBoxAlignLeftFilled size={18} />
+            </ActionIcon>
+          </Tooltip>
+
           <Tooltip position="top" label={t("Align left")} withinPortal={false}>
             <ActionIcon
               onClick={alignLeft}
@@ -303,6 +342,18 @@ export function DrawioMenu({ editor }: EditorMenuProps) {
               className={clsx({ [classes.active]: editorState?.isAlignRight })}
             >
               <IconLayoutAlignRight size={18} />
+            </ActionIcon>
+          </Tooltip>
+
+          <Tooltip position="top" label={t("Float right")} withinPortal={false}>
+            <ActionIcon
+              onClick={alignFloatRight}
+              size="lg"
+              aria-label={t("Float right")}
+              variant="subtle"
+              className={clsx({ [classes.active]: editorState?.isFloatRight })}
+            >
+              <IconBoxAlignRightFilled size={18} />
             </ActionIcon>
           </Tooltip>
 

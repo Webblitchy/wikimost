@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Group,
+  Image,
   Text,
   useComputedColorScheme,
 } from "@mantine/core";
@@ -28,6 +29,8 @@ import { useTranslation } from "react-i18next";
 import { useHandleLibrary } from "@excalidraw/excalidraw";
 import { localStorageLibraryAdapter } from "@/features/editor/components/excalidraw/excalidraw-utils.ts";
 import { modals } from "@mantine/modals";
+import { getFileUrl } from "@/lib/config.ts";
+import { ResizableMedia } from "../common/resizable-media";
 
 const ExcalidrawComponent = lazy(() =>
   import("@excalidraw/excalidraw").then((module) => ({
@@ -38,7 +41,30 @@ const ExcalidrawComponent = lazy(() =>
 export default function ExcalidrawView(props: NodeViewProps) {
   const { t } = useTranslation();
   const { node, updateAttributes, editor, selected } = props;
-  const { attachmentId } = node.attrs;
+
+  const { attachmentId, src, title, width, align } = node.attrs;
+
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [liveWidth, setLiveWidth] = useState<number | null>(null);
+
+  const isFloat = align === "floatLeft" || align === "floatRight";
+  const effectiveWidth = liveWidth ?? width;
+  const cssWidth =
+    typeof effectiveWidth === "number" ? `${effectiveWidth}px` : effectiveWidth;
+
+  useEffect(() => {
+    const wrapper = wrapperRef.current?.closest(".react-renderer");
+    if (!(wrapper instanceof HTMLElement)) return;
+
+    wrapper.removeAttribute("style");
+    if (isFloat) {
+      Object.assign(wrapper.style, {
+        float: align === "floatLeft" ? "left" : "right",
+        width: cssWidth ?? "",
+        padding: align === "floatLeft" ? "0 10px 0 0" : "0 0 0 10px",
+      });
+    }
+  }, [align, isFloat, cssWidth]);
 
   const [excalidrawAPI, setExcalidrawAPI] =
     useState<ExcalidrawImperativeAPI>(null);
@@ -60,6 +86,24 @@ export default function ExcalidrawView(props: NodeViewProps) {
     if (!editor.isEditable) {
       return;
     }
+
+    if (src) {
+      try {
+        const response = await fetch(getFileUrl(src), {
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        const { loadFromBlob } = await import("@excalidraw/excalidraw");
+        const data = await loadFromBlob(await response.blob(), null, null);
+        setExcalidrawData(data);
+      } catch (error) {
+        console.error(error);
+        return; // To avoid opening an empty schema
+      }
+    }
+
     isDirtyRef.current = false;
     isInitialLoadRef.current = true;
     open();
@@ -171,7 +215,7 @@ export default function ExcalidrawView(props: NodeViewProps) {
   }, [opened, saveData]);
 
   return (
-    <NodeViewWrapper data-drag-handle>
+    <NodeViewWrapper data-drag-handle ref={wrapperRef}>
       <ReactClearModal
         style={{
           backgroundColor: "rgba(0, 0, 0, 0.5)",
@@ -227,28 +271,44 @@ export default function ExcalidrawView(props: NodeViewProps) {
         </div>
       </ReactClearModal>
 
-      <Card
-        radius="md"
-        onClick={(e) => e.detail === 2 && handleOpen()}
-        p="xs"
-        style={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-        withBorder
-        className={clsx(selected ? "ProseMirror-selectednode" : "")}
-      >
-        <div style={{ display: "flex", alignItems: "center" }}>
-          <ActionIcon variant="transparent" color="gray">
-            <IconEdit size={18} />
-          </ActionIcon>
+      {src ? (
+        <ResizableMedia
+          className={clsx(selected && "ProseMirror-selectednode")}
+          style={{
+            marginLeft: align === "left" ? 0 : "auto",
+            marginRight: align === "right" ? 0 : "auto",
+          }}
+          width={isFloat ? "100%" : width}
+          editable={editor.isEditable}
+          onLiveWidthChange={setLiveWidth}
+          onCommit={(w) => updateAttributes({ width: w, height: null })}
+        >
+          <Image radius="md" fit="contain" w="100%" src={getFileUrl(src)} alt={title} onDoubleClick={handleOpen} />
+        </ResizableMedia>
+      ) : (
+        <Card
+          radius="md"
+          onClick={(e) => e.detail === 2 && handleOpen()}
+          p="xs"
+          style={{
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+          }}
+          withBorder
+          className={clsx(selected ? "ProseMirror-selectednode" : "")}
+        >
+          <div style={{ display: "flex", alignItems: "center" }}>
+            <ActionIcon variant="transparent" color="gray">
+              <IconEdit size={18} />
+            </ActionIcon>
 
-          <Text component="span" size="lg" c="dimmed">
-            {t("Double-click to edit Excalidraw diagram")}
-          </Text>
-        </div>
-      </Card>
+            <Text component="span" size="lg" c="dimmed">
+              {t("Double-click to edit Excalidraw diagram")}
+            </Text>
+          </div>
+        </Card>
+      )}
     </NodeViewWrapper>
   );
 }

@@ -1,7 +1,7 @@
 import { BubbleMenu as BaseBubbleMenu } from "@tiptap/react/menus";
-import { findParentNode, posToDOMRect, useEditorState } from "@tiptap/react";
+import { posToDOMRect, useEditorState } from "@tiptap/react";
+import { NodeSelection } from "@tiptap/pm/state";
 import React, { useCallback, useRef } from "react";
-import { Node as PMNode } from "@tiptap/pm/model";
 import {
   EditorMenuProps,
   ShouldShowProps,
@@ -42,6 +42,8 @@ export function ImageMenu({ editor }: EditorMenuProps) {
         isAlignLeft: ctx.editor.isActive("image", { align: "left" }),
         isAlignCenter: ctx.editor.isActive("image", { align: "center" }),
         isAlignRight: ctx.editor.isActive("image", { align: "right" }),
+        isFloatLeft: ctx.editor.isActive("image", { align: "floatLeft" }),
+        isFloatRight: ctx.editor.isActive("image", { align: "floatRight" }),
         showCaption: imageAttrs?.showCaption === true,
         src: imageAttrs?.src || null,
       };
@@ -62,16 +64,22 @@ export function ImageMenu({ editor }: EditorMenuProps) {
   const getReferencedVirtualElement = useCallback(() => {
     if (!editor) return;
     const { selection } = editor.state;
-    const predicate = (node: PMNode) => node.type.name === "image";
-    const parent = findParentNode(predicate)(selection);
 
-    if (parent) {
-      const dom = editor.view.nodeDOM(parent?.pos) as HTMLElement;
-      const domRect = dom.getBoundingClientRect();
-      return {
-        getBoundingClientRect: () => domRect,
-        getClientRects: () => [domRect],
-      };
+    if (
+      selection instanceof NodeSelection &&
+      selection.node.type.name === "image"
+    ) {
+      const dom = editor.view.nodeDOM(selection.from) as HTMLElement | null;
+
+      if (dom) {
+        // take the image not the container
+        const target = dom.querySelector("img") ?? dom;
+
+        return {
+          getBoundingClientRect: () => target.getBoundingClientRect(),
+          getClientRects: () => [target.getBoundingClientRect()],
+        };
+      }
     }
 
     const domRect = posToDOMRect(editor.view, selection.from, selection.to);
@@ -183,9 +191,7 @@ export function ImageMenu({ editor }: EditorMenuProps) {
              size="lg"
              aria-label={t("Float left")}
              variant="subtle"
-             className={clsx({
-               [classes.active]: editor.isActive("image", { align: "floatLeft" }),
-             })}
+             className={clsx({ [classes.active]: editorState?.isFloatLeft })}
            >
              <IconBoxAlignLeftFilled size={18} />
            </ActionIcon>
@@ -231,9 +237,7 @@ export function ImageMenu({ editor }: EditorMenuProps) {
             size="lg"
             aria-label={t("Float right")}
             variant="subtle"
-            className={clsx({
-              [classes.active]: editor.isActive("image", { align: "floatRight" }),
-            })}
+            className={clsx({ [classes.active]: editorState?.isFloatRight })}
           >
             <IconBoxAlignRightFilled size={18} />
           </ActionIcon>

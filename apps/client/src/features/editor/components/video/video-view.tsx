@@ -1,21 +1,35 @@
 import { NodeViewProps, NodeViewWrapper } from "@tiptap/react";
 import { Group, Loader, Text } from "@mantine/core";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getFileUrl } from "@/lib/config.ts";
 import clsx from "clsx";
 import classes from "./video-view.module.css";
 import { useTranslation } from "react-i18next";
+import { ResizableMedia } from "../common/resizable-media";
 
 export default function VideoView(props: NodeViewProps) {
+  const ref = useRef<HTMLDivElement>(null);
   const { t } = useTranslation();
   const { editor, node, selected } = props;
   const { src, width, align, aspectRatio, placeholder } = node.attrs;
+
+  const [liveWidth, setLiveWidth] = useState<number | null>(null);
+
+  const isFloat = align === "floatLeft" || align === "floatRight";
+  const effectiveWidth = liveWidth ?? width;
+
+  const cssWidth =
+    typeof effectiveWidth === "number"
+      ? `${effectiveWidth}px`
+      : effectiveWidth ?? undefined;
+
   const alignClass = useMemo(() => {
     if (align === "left") return "alignLeft";
     if (align === "right") return "alignRight";
     if (align === "center") return "alignCenter";
     return "alignCenter";
   }, [align]);
+
   const previewSrc = useMemo(() => {
     editor.storage.shared.videoPreviews =
       editor.storage.shared.videoPreviews || {};
@@ -27,9 +41,24 @@ export default function VideoView(props: NodeViewProps) {
     return null;
   }, [placeholder, editor]);
 
+  useEffect(() => {
+    const wrapper = ref.current?.closest(".react-renderer.node-video");
+    if (wrapper instanceof HTMLElement) {
+      wrapper.removeAttribute("style");
+
+      if (isFloat) {
+        Object.assign(wrapper.style, {
+          float: align === "floatLeft" ? "left" : "right",
+          width: cssWidth ?? "",
+          padding: align === "floatLeft" ? "0 10px 0 0" : "0 0 0 10px",
+        });
+      }
+    }
+  }, [align, isFloat, cssWidth]);
+
   return (
-    <NodeViewWrapper data-drag-handle>
-      <div
+    <NodeViewWrapper data-drag-handle ref={ref}>
+      <ResizableMedia
         className={clsx(
           selected && "ProseMirror-selectednode",
           classes.videoWrapper,
@@ -38,8 +67,11 @@ export default function VideoView(props: NodeViewProps) {
         )}
         style={{
           aspectRatio: aspectRatio ? aspectRatio : src ? undefined : "16 / 9",
-          width,
         }}
+        width={isFloat ? "100%" : width}
+        editable={editor.isEditable && !!src}
+        onLiveWidthChange={setLiveWidth}
+        onCommit={(w) => props.updateAttributes({ width: w, height: null })}
       >
         {src && (
           <video
@@ -73,7 +105,8 @@ export default function VideoView(props: NodeViewProps) {
         {!src && !previewSrc && !placeholder && (
           <video className={classes.video} controls />
         )}
-      </div>
+      </ResizableMedia>
     </NodeViewWrapper>
   );
 }
+
