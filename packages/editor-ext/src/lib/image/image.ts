@@ -5,7 +5,6 @@ import {
   mergeAttributes,
   Range,
 } from "@tiptap/core";
-import { NodeSelection } from "@tiptap/pm/state";
 
 
 export interface ImageOptions extends DefaultImageOptions {
@@ -16,7 +15,6 @@ export interface ImageAttributes {
   src?: string;
   alt?: string;
   align?: string;
-  showCaption?: boolean;
   caption?: string;
   attachmentId?: string;
   size?: number;
@@ -39,7 +37,6 @@ declare module "@tiptap/core" {
       setImageAlign: (align: "left" | "center" | "right" | "floatLeft" | "floatRight") => ReturnType;
       setImageWidth: (width: number) => ReturnType;
       setImageSize: (width: number, height: number) => ReturnType;
-      toggleImageCaption: () => ReturnType;
     };
   }
 }
@@ -113,14 +110,6 @@ export const TiptapImage = Image.extend<ImageOptions>({
           alt: attributes.alt,
         }),
       },
-      showCaption: {
-        default: false,
-        parseHTML: (element) =>
-          element.tagName === "FIGURE" ||
-          element.getAttribute("data-show-caption") === "true",
-        renderHTML: (attributes: ImageAttributes) =>
-          attributes.showCaption ? { "data-show-caption": "true" } : {},
-      },
       caption: {
         default: "",
         parseHTML: (element) => {
@@ -180,7 +169,6 @@ export const TiptapImage = Image.extend<ImageOptions>({
             attachmentId: img.getAttribute("data-attachment-id"),
             size: img.getAttribute("data-size"),
             aspectRatio: img.getAttribute("data-aspect-ratio"),
-            showCaption: true,
             caption: node.querySelector("figcaption")?.textContent || "",
           };
         },
@@ -201,19 +189,18 @@ export const TiptapImage = Image.extend<ImageOptions>({
       HTMLAttributes,
     );
 
-    const showCaption = node.attrs.showCaption === true;
     const caption = node.attrs.caption || "";
+    const showCaption = !!caption; // Automatically show caption if not empty
     const align = node.attrs.align;
 
     const imgAttrs = { ...mergedAttributes };
-    delete imgAttrs["data-show-caption"];
     delete imgAttrs["data-caption"];
     if (showCaption) {
       delete imgAttrs["data-align"];
     }
 
     if (showCaption) {
-      const figureAttrs: Record<string, string> = { "data-show-caption": "true" };
+      const figureAttrs: Record<string, string> = {};
       if (align) {
         figureAttrs["data-align"] = String(align);
       }
@@ -263,23 +250,6 @@ export const TiptapImage = Image.extend<ImageOptions>({
         (width, height) =>
         ({ commands }) =>
           commands.updateAttributes("image", { width, height }),
-
-      toggleImageCaption:
-        () =>
-        ({ state, commands }) => {
-          if (!(state.selection instanceof NodeSelection)) {
-            return false;
-          }
-
-          const { node } = state.selection;
-          if (node.type.name !== this.name) {
-            return false;
-          }
-
-          return commands.updateAttributes("image", {
-            showCaption: !node.attrs.showCaption,
-          });
-        },
     };
   },
 

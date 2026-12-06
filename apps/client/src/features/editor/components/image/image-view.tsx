@@ -11,7 +11,7 @@ export default function ImageView(props: NodeViewProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { t } = useTranslation();
   const { editor, node, selected } = props;
-  const { src, width, align, title, aspectRatio, placeholder, showCaption, caption } = node.attrs;
+  const { src, width, align, title, aspectRatio, placeholder, caption } = node.attrs;
 
   const [liveWidth, setLiveWidth] = useState<number | null>(null);
 
@@ -97,7 +97,7 @@ export default function ImageView(props: NodeViewProps) {
           )}
         </ResizableMedia>
 
-        {showCaption && (
+        {(!!caption || selected) && (
           <div
             className={classes.captionContainer}
             style={{

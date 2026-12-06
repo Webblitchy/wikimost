@@ -11,7 +11,6 @@ import clsx from "clsx";
 import {
   IconBoxAlignLeftFilled,
   IconBoxAlignRightFilled,
-  IconMessage2,
   IconLayoutAlignCenter,
   IconLayoutAlignLeft,
   IconLayoutAlignRight,
@@ -44,7 +43,6 @@ export function ImageMenu({ editor }: EditorMenuProps) {
         isAlignRight: ctx.editor.isActive("image", { align: "right" }),
         isFloatLeft: ctx.editor.isActive("image", { align: "floatLeft" }),
         isFloatRight: ctx.editor.isActive("image", { align: "floatRight" }),
-        showCaption: imageAttrs?.showCaption === true,
         src: imageAttrs?.src || null,
       };
     },
@@ -163,14 +161,6 @@ export function ImageMenu({ editor }: EditorMenuProps) {
     editor.commands.deleteSelection();
   }, [editor]);
 
-  const handleToggleCaption = useCallback(() => {
-    editor
-      .chain()
-      .focus(undefined, { scrollIntoView: false })
-      .toggleImageCaption()
-      .run();
-  }, [editor]);
-
   return (
     <BaseBubbleMenu
       editor={editor}
@@ -253,18 +243,6 @@ export function ImageMenu({ editor }: EditorMenuProps) {
             variant="subtle"
           >
             <IconDownload size={18} />
-          </ActionIcon>
-        </Tooltip>
-
-        <Tooltip position="top" label={t("Caption")} withinPortal={false}>
-          <ActionIcon
-            onClick={handleToggleCaption}
-            size="lg"
-            aria-label={t("Caption")}
-            variant="subtle"
-            className={clsx({ [classes.active]: editorState?.showCaption })}
-          >
-            <IconMessage2 size={18} />
           </ActionIcon>
         </Tooltip>
 
