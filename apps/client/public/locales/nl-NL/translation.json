@@ -794,6 +794,8 @@
   "Insert a column layout.": "Een kolomindeling invoegen.",
   "Please upload a valid PDF file.": "Upload een geldig PDF-bestand.",
   "Please upload a valid audio file.": "Upload een geldig audiobestand.",
+  "Please upload a valid image file.": "Upload een geldig afbeeldingsbestand.",
+  "Please upload a valid video file.": "Upload een geldig videobestand.",
   "Audio": "Audio",
   "Upload any audio from your device.": "Upload een audiobestand vanaf je apparaat.",
   "PDF": "PDF",

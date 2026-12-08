@@ -798,6 +798,8 @@
   "Insert a column layout.": "Ein Spaltenlayout einfügen.",
   "Please upload a valid PDF file.": "Bitte laden Sie eine gültige PDF-Datei hoch.",
   "Please upload a valid audio file.": "Bitte laden Sie eine gültige Audiodatei hoch.",
+  "Please upload a valid audio file.": "Bitte laden Sie eine gültige Bilddatei hoch.",
+  "Please upload a valid audio file.": "Bitte laden Sie eine gültige Videodatei hoch.",
   "Audio": "Audio",
   "Upload any audio from your device.": "Lade eine beliebige Audiodatei von deinem Gerät hoch.",
   "PDF": "PDF",

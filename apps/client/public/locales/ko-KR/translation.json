@@ -794,6 +794,8 @@
   "Insert a column layout.": "열 레이아웃을 삽입합니다.",
   "Please upload a valid PDF file.": "유효한 PDF 파일을 업로드해 주세요.",
   "Please upload a valid audio file.": "유효한 오디오 파일을 업로드해 주세요.",
+  "Please upload a valid image file.": "유효한 이미지 파일을 업로드해 주세요.",
+  "Please upload a valid video file.": "유효한 동영상 파일을 업로드해 주세요.",
   "Audio": "오디오",
   "Upload any audio from your device.": "장치에서 오디오 파일을 업로드하세요.",
   "PDF": "PDF",

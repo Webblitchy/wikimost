@@ -19,6 +19,10 @@ export const uploadVideoAction = handleVideoUpload({
   },
   validateFn: (file) => {
     if (!file.type.includes("video/")) {
+      notifications.show({
+        color: "red",
+        message: i18n.t("Please upload a valid video file."),
+      });
       return false;
     }
 

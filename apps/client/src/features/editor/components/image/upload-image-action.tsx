@@ -19,6 +19,10 @@ export const uploadImageAction = handleImageUpload({
   },
   validateFn: (file) => {
     if (!file.type.includes("image/")) {
+      notifications.show({
+        color: "red",
+        message: i18n.t("Please upload a valid image file."),
+      });
       return false;
     }
     if (file.size > getFileUploadSizeLimit()) {

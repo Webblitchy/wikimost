@@ -794,6 +794,8 @@
   "Insert a column layout.": "Inserisci un layout colonne.",
   "Please upload a valid PDF file.": "Carica un file PDF valido.",
   "Please upload a valid audio file.": "Carica un file audio valido.",
+  "Please upload a valid image file.": "Carica un file immagine valido.",
+  "Please upload a valid video file.": "Carica un file video valido.",
   "Audio": "Audio",
   "Upload any audio from your device.": "Carica qualsiasi file audio dal tuo dispositivo.",
   "PDF": "PDF",

@@ -786,6 +786,8 @@
   "Insert a column layout.": "カラムレイアウトを挿入します。",
   "Please upload a valid PDF file.": "有効なPDFファイルをアップロードしてください。",
   "Please upload a valid audio file.": "有効な音声ファイルをアップロードしてください。",
+  "Please upload a valid image file.": "有効な画像ファイルをアップロードしてください。",
+  "Please upload a valid video file.": "有効な動画ファイルをアップロードしてください。",
   "Audio": "オーディオ",
   "Upload any audio from your device.": "デバイスから音声ファイルをアップロード。",
   "PDF": "PDF",

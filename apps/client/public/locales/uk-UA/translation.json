@@ -788,6 +788,8 @@
   "Insert a column layout.": "Вставити макет колонок.",
   "Please upload a valid PDF file.": "Будь ласка, завантажте дійсний PDF-файл.",
   "Please upload a valid audio file.": "Будь ласка, завантажте дійсний аудіофайл.",
+  "Please upload a valid image file.": "Будь ласка, завантажте дійсний файл зображення.",
+  "Please upload a valid video file.": "Будь ласка, завантажте дійсний відеофайл.",
   "Audio": "Аудіо",
   "Upload any audio from your device.": "Завантажте будь-який аудіофайл з вашого пристрою.",
   "PDF": "PDF",

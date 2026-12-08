@@ -794,6 +794,8 @@
   "Insert a column layout.": "插入列布局。",
   "Please upload a valid PDF file.": "请上传有效的 PDF 文件。",
   "Please upload a valid audio file.": "请上传有效的音频文件。",
+  "Please upload a valid image file.": "请上传有效的图片文件。",
+  "Please upload a valid video file.": "请上传有效的视频文件。",
   "Audio": "音频",
   "Upload any audio from your device.": "从设备上传任意音频文件。",
   "PDF": "PDF",

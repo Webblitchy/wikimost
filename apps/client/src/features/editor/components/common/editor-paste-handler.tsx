@@ -64,10 +64,19 @@ export const handlePaste = (
     event.preventDefault();
     for (const file of event.clipboardData.files) {
       const pos = editor.state.selection.from;
-      uploadImageAction(file, editor, pos, pageId);
-      uploadVideoAction(file, editor, pos, pageId);
-      uploadPdfAction(file, editor, pos, pageId);
-      uploadAttachmentAction(file, editor, pos, pageId);
+
+      if (file.type.includes("image/")) {
+        uploadImageAction(file, editor, pos, pageId);
+      }
+      else if (file.type.includes("video/")) {
+        uploadVideoAction(file, editor, pos, pageId);
+      }
+      else if (file.type.includes("application/pdf")) {
+        uploadPdfAction(file, editor, pos, pageId);
+      }
+      else {
+        uploadAttachmentAction(file, editor, pos, pageId);
+      }
     }
     return true;
   }
@@ -222,21 +231,40 @@ export const handleFileDrop = (
   moved: boolean,
   pageId: string,
 ) => {
-  if (!moved && event.dataTransfer?.files.length) {
-    event.preventDefault();
 
-    for (const file of event.dataTransfer.files) {
-      const coordinates = editor.view.posAtCoords({
-        left: event.clientX,
-        top: event.clientY,
-      });
-
-      uploadImageAction(file, editor, coordinates?.pos ?? 0 - 1, pageId);
-      uploadVideoAction(file, editor, coordinates?.pos ?? 0 - 1, pageId);
-      uploadPdfAction(file, editor, coordinates?.pos ?? 0 - 1, pageId);
-      uploadAttachmentAction(file, editor, coordinates?.pos ?? 0 - 1, pageId);
-    }
-    return true;
+  if (moved || !event.dataTransfer?.files.length) {
+    return false;
   }
-  return false;
+
+  const coordinates = editor.view.posAtCoords({
+    left: event.clientX,
+    top: event.clientY,
+  });
+
+  if (!coordinates) {
+      return false;
+  }
+
+
+  event.preventDefault();
+
+  for (const file of event.dataTransfer.files) {
+
+    if (file.type.includes("image/")) {
+      uploadImageAction(file, editor, coordinates.pos, pageId);
+    }
+    else if (file.type.includes("video/")) {
+      uploadVideoAction(file, editor, coordinates.pos, pageId);
+    }
+    else if (file.type.includes("application/pdf")) {
+      uploadPdfAction(file, editor, coordinates.pos, pageId);
+    }
+    else {
+      uploadAttachmentAction(file, editor, coordinates.pos, pageId);
+    }
+  }
+
+  return true;
+
 };
+
