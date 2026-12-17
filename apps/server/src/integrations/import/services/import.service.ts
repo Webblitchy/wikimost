@@ -188,7 +188,11 @@ export class ImportService {
       content[0].type === 'heading' &&
       content[0].attrs?.level === 1
     ) {
-      title = content[0].content?.[0]?.text ?? null;
+      // Concat all nodes in title if styled
+      title = (content[0].content ?? [])
+          .map((node: any) => node.text ?? '')
+          .join('')
+          .trim() || null;
       content.shift();
     }
 

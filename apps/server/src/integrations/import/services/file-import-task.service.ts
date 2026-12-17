@@ -261,7 +261,6 @@ export class FileImportTaskService {
             }
 
             pagesMap.delete(filePath);
-            page.filePath = mdPath;
             pagesMap.set(mdPath, page);
             matched = true;
             break;
@@ -391,7 +390,27 @@ export class FileImportTaskService {
       { id: string; title: string; slugId: string }
     >();
     pagesMap.forEach((page) => {
-      filePathToPageMetaMap.set(page.filePath, {
+
+      let pageIndex = "";
+      if (isNotion) {
+        // Use pageID (to avoid special chars errors)
+        const basename = path.basename(page.filePath, path.extname(page.filePath));
+        const matchings = basename.match(/[a-f0-9]{32}$/);
+        if (!matchings) {
+          throw new Error(
+          `Notion import: no page ID found in file name "${page.filePath}" ` +
+          `It's also possible it's a database. Convert it to a flat table and retry`
+          );
+        }
+        pageIndex = matchings[0];
+      }
+      else {
+        // Use page path
+        pageIndex = page.filePath;
+
+      }
+
+      filePathToPageMetaMap.set(pageIndex, {
         id: page.id,
         title: page.name,
         slugId: page.slugId,
@@ -461,7 +480,7 @@ export class FileImportTaskService {
           const levelPages = pagesByLevel.get(level)!;
 
           for (const [filePath, page] of levelPages) {
-            const absPath = path.join(extractDir, filePath);
+            const absPath = path.join(extractDir, page.filePath ?? filePath);
             let content = '';
 
             // Check if file exists (placeholder pages won't have physical files)
@@ -469,7 +488,7 @@ export class FileImportTaskService {
               await fs.access(absPath);
               content = await fs.readFile(absPath, 'utf-8');
 
-              if (page.fileExtension.toLowerCase() === '.md') {
+              if (page.fileExtension?.toLowerCase() === '.md') {
                 content = await markdownToHtml(content);
               }
             } catch (err: any) {

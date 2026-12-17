@@ -6,6 +6,19 @@ import { InsertableBacklink } from '@docmost/db/types/entity.types';
 import { Cheerio, CheerioAPI, load } from 'cheerio';
 import slugify from '@sindresorhus/slugify';
 
+
+const CALLOUT_COLORS: Record<string, string> = {
+  blue: 'info',
+  green: 'success',
+  teal: 'success',
+  yellow: 'warning',
+  orange: 'warning',
+  brown: 'warning',
+  red: 'danger',
+  pink: 'danger',
+  purple: 'note',
+};
+
 // Check if text contains Unicode characters (for emojis/icons)
 function isUnicodeCharacter(text: string): boolean {
   return text.length > 0 && text.codePointAt(0)! > 127; // Non-ASCII characters
@@ -45,7 +58,9 @@ export async function formatImportHtml(opts: {
   const headerIconSpan = $root.find('header .page-header-icon .icon');
 
   if (headerIconSpan.length > 0) {
-    const iconText = headerIconSpan.text().trim();
+    const iconText = (
+      headerIconSpan.attr('data-emoji') ?? headerIconSpan.text()
+    ).trim();
     if (iconText && isUnicodeCharacter(iconText)) {
       pageIcon = iconText;
     }
@@ -147,12 +162,9 @@ export function notionFormatter($: CheerioAPI, $root: Cheerio<any>) {
   });
 
   // block math → mathBlock
-  $root.find('figure.equation').each((_: any, fig: any) => {
+  $root.find('figure.equation[data-notion-equation]').each((_: any, fig: any) => {
     const $fig = $(fig);
-    const tex = $fig
-      .find('annotation[encoding="application/x-tex"]')
-      .text()
-      .trim();
+    const tex = ($fig.attr('data-notion-equation') ?? '').trim();
     const $math = $('<div>')
       .attr('data-type', 'mathBlock')
       .attr('data-katex', 'true')
@@ -161,64 +173,102 @@ export function notionFormatter($: CheerioAPI, $root: Cheerio<any>) {
   });
 
   // inline math → mathInline
-  $root.find('span.notion-text-equation-token').each((_, tok) => {
+  $root.find('span[data-notion-inline-equation]').each((_: any, tok: any) => {
     const $tok = $(tok);
+
     const $prev = $tok.prev('style');
     if ($prev.length) $prev.remove();
-    const tex = $tok
-      .find('annotation[encoding="application/x-tex"]')
-      .text()
-      .trim();
+
+    const tex = ($tok.attr('data-notion-inline-equation') ?? '').trim();
+
     const $inline = $('<span>')
       .attr('data-type', 'mathInline')
       .attr('data-katex', 'true')
       .text(tex);
+
     $tok.replaceWith($inline);
   });
 
+
   // callouts
   $root
-    .find('figure.callout')
+    .find("aside[data-notion-callout]")
     .get()
-    .reverse()
-    .forEach((fig) => {
-      const $fig = $(fig);
-      const $content = $fig.find('div').eq(1);
+    .reverse() // for embeded callouts: from deep to shallow
+    .forEach((aside) => {
+      const $aside = $(aside);
+
+      // Example : <aside><div>emoji</div><div>content</div></aside>
+      const $content = $aside.children('div').eq(1);
       if (!$content.length) return;
+
+      const emoji = $aside.attr('data-notion-callout-icon') ?? '';
+      const color = ($aside.attr('data-notion-callout-background') ?? '').replace('_background', '');
+
       const $wrapper = $('<div>')
         .attr('data-type', 'callout')
-        .attr('data-callout-type', 'info');
+        .attr('data-callout-type', CALLOUT_COLORS[color] ?? 'default');
+
+      // Check if is an emoji
+      if (emoji && (emoji.codePointAt(0) ?? 0) > 127) {
+        $wrapper.attr('data-callout-icon', emoji);
+      }
+
       // @ts-ignore
-      $content.children().each((_, child) => $wrapper.append(child));
-      $fig.replaceWith($wrapper);
+      $content.contents().each((_, child) => $wrapper.append(child));
+      $aside.replaceWith($wrapper);
     });
 
+
   // to-do lists
-  $root.find('ul.to-do-list').each((_, list) => {
-    const $old = $(list);
-    const $new = $('<ul>').attr('data-type', 'taskList');
-    $old.find('li').each((_, li) => {
-      const $li = $(li);
-      const isChecked = $li.find('.checkbox.checkbox-on').length > 0;
-      const text =
-        $li
-          .find('span.to-do-children-unchecked, span.to-do-children-checked')
-          .first()
-          .text()
-          .trim() || '';
-      const $taskItem = $('<li>')
-        .attr('data-type', 'taskItem')
-        .attr('data-checked', String(isChecked));
-      const $label = $('<label>');
-      const $input = $('<input>').attr('type', 'checkbox');
-      if (isChecked) $input.attr('checked', '');
-      $label.append($input, $('<span>'));
-      const $container = $('<div>').append($('<p>').text(text));
-      $taskItem.append($label, $container);
-      $new.append($taskItem);
+  $root
+    .find('ul.to-do-list')
+    .get()
+    .reverse() // From deep to shallow
+    .forEach((list) => {
+      const $old = $(list);
+      const $new = $('<ul>').attr('data-type', 'taskList');
+
+      // Only direct child "li"
+      $old.children('li').each((_, li) => {
+        const $li = $(li);
+        const isChecked = $li.children('.checkbox-on').length > 0;
+        const content =
+          $li
+            .children('span.to-do-children-unchecked, span.to-do-children-checked')
+            .html()
+            ?.trim() ?? '';
+
+        const $taskItem = $('<li>')
+          .attr('data-type', 'taskItem')
+          .attr('data-checked', String(isChecked));
+
+        const $input = $('<input>').attr('type', 'checkbox');
+        if (isChecked) $input.attr('checked', '');
+        const $label = $('<label>').append($input, $('<span>'));
+
+        const $container = $('<div>').append($('<p>').html(content));
+        $container.append($li.children('div.indented').contents()); // Add children
+
+        $taskItem.append($label, $container);
+        $new.append($taskItem);
+      });
+
+      $old.replaceWith($new);
     });
-    $old.replaceWith($new);
+
+  // Merge following Todo lists into one
+  $root.find('ul[data-type="taskList"]').each((_, list) => {
+    const $list = $(list);
+    let $next = $list.next();
+    while ($next.is('ul[data-type="taskList"]')) {
+      $list.append($next.children());
+      $next.remove();
+      $next = $list.next();
+    }
   });
+
+
 
   // toggle blocks
   $root
@@ -260,6 +310,49 @@ export function notionFormatter($: CheerioAPI, $root: Cheerio<any>) {
 
       $fig.replaceWith($newAnchor);
     });
+
+  // underline: Notion uses a bottom border instead of <u>
+  $root.find('span[style*="border-bottom"]').each((_, el) => {
+    const $el = $(el);
+    const style = $el.attr("style") ?? "";
+
+    if (!/border-bottom\s*:\s*0\.05em\s+solid/i.test(style)) {
+      // Check if really a underline
+      return;
+    }
+
+    $el.replaceWith($('<u>').append($el.contents()));
+  });
+
+  // replace chars in paragraphs
+  $root
+    .find('*')
+    .addBack()
+    .contents()
+    .each((_, node) => {
+
+      // 3 = text node
+      if (node.nodeType !== 3 || !('data' in node)) {
+        return;
+      }
+
+      // don't modify code block
+      if (node.parent && $(node.parent).closest('pre, code').length) {
+        return;
+      }
+      
+      // Remove smart quotes
+      node.data = node.data.replaceAll("“", '"');
+      node.data = node.data.replaceAll("”", '"');
+      node.data = node.data.replaceAll("‘", "'");
+      node.data = node.data.replaceAll("’", "'");
+
+      // Remove elipsis
+      node.data = node.data.replaceAll("…", "...");
+    });
+
+  // remove page link icons
+  $root.find('figure.link-to-page img.icon').remove();
 
   // remove user icons
   $root.find('span.user img.user-icon').remove();
@@ -338,17 +431,42 @@ export async function rewriteInternalLinksToMentionHtml(
       );
     }
 
-    const resolved = normalize(
-      path.join(path.dirname(currentFilePath), decodedRaw),
-    );
-    const meta = filePathToPageMetaMap.get(resolved);
-    if (!meta) return;
+    let pageMeta: { id: string; title: string; slugId: string } | undefined;
+
+    // Check if the links is a notion page ID
+    const notionId = raw.match(/([a-f0-9]{32})(?:\.(?:html|md))?(?:[?#].*)?$/i)?.[1] ?? "";
+    if (notionId) {
+      pageMeta = filePathToPageMetaMap.get(notionId);
+    }
+    const resolvedByNotionId = !!pageMeta;
+
+    // Fallback: resolve by path
+    if (!pageMeta) {
+      const resolvedPath = normalize(
+        path.join(path.dirname(currentFilePath), decodedRaw)
+      );
+      pageMeta = filePathToPageMetaMap.get(resolvedPath);
+    }
+
+    if (!pageMeta) {
+      if (notionId) {
+        Logger.warn(
+          `Unresolved Notion link in page ${currentFilePath} (ID ${notionId}): page not found in export.`,
+          'ImportFormatter',
+        );
+      }
+
+      // link to other than a page
+      return;
+    }
 
     const linkText = $a.text().trim();
     const titleMatch =
-      linkText === meta.title ||
-      linkText === meta.title?.trim();
+      resolvedByNotionId ||
+      linkText === pageMeta.title ||
+      linkText === pageMeta.title?.trim();
 
+    const label = linkText || pageMeta.title;
     if (titleMatch) {
       const mentionId = v7();
       const $mention = $('<span>')
@@ -356,16 +474,16 @@ export async function rewriteInternalLinksToMentionHtml(
           'data-type': 'mention',
           'data-id': mentionId,
           'data-entity-type': 'page',
-          'data-entity-id': meta.id,
-          'data-label': meta.title,
-          'data-slug-id': meta.slugId,
+          'data-entity-id': pageMeta.id,
+          'data-label': label,
+          'data-slug-id': pageMeta.slugId,
           'data-creator-id': creatorId,
         })
-        .text(meta.title);
+        .text(label);
       $a.replaceWith($mention);
     } else {
-      const titleSlug = slugify(meta.title?.substring(0, 70) || 'untitled');
-      const pageSlug = `${titleSlug}-${meta.slugId}`;
+      const titleSlug = slugify(pageMeta.title?.substring(0, 70) || 'untitled');
+      const pageSlug = `${titleSlug}-${pageMeta.slugId}`;
       const internalHref = spaceSlug
         ? `/s/${spaceSlug}/p/${pageSlug}`
         : `/p/${pageSlug}`;
@@ -374,8 +492,9 @@ export async function rewriteInternalLinksToMentionHtml(
       $a.attr('data-internal', 'true');
     }
 
-    backlinks.push({ sourcePageId, targetPageId: meta.id, workspaceId });
+    backlinks.push({ sourcePageId, targetPageId: pageMeta.id, workspaceId });
   });
 
   return backlinks;
 }
+
